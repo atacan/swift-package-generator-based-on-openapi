@@ -20,7 +20,7 @@ def ensure_package_structure(target_dir: Path, project_name: str) -> dict[str, b
     """Ensure the Swift package structure exists.
 
     Creates or updates the Package.swift file and the directory structure needed
-    for Types, the shared Client, both transport convenience targets, and their tests.
+    for Types, the shared Client (with trait-gated transport factories), and their tests.
 
     Args:
         target_dir: The directory where the package should be initialized
@@ -35,8 +35,6 @@ def ensure_package_structure(target_dir: Path, project_name: str) -> dict[str, b
         - "types_file": True if Types Swift file was created, False if it already existed
         - "client_file": True if Client Swift file was created, False if it already existed
         - "tests_file": True if Tests Swift file was created, False if it already existed
-        - "urlsession_dir" / "asynchttpclient_dir": Whether transport directories exist
-        - "urlsession_file" / "asynchttpclient_file": Whether placeholders were created
     """
     results = {}
 
@@ -71,11 +69,6 @@ def ensure_package_structure(target_dir: Path, project_name: str) -> dict[str, b
 
     tests_dir.mkdir(parents=True, exist_ok=True)
     results["tests_dir"] = tests_dir.exists()
-
-    for suffix in ("URLSession", "AsyncHTTPClient"):
-        transport_dir = target_dir / "Sources" / f"{project_name}{suffix}"
-        transport_dir.mkdir(parents=True, exist_ok=True)
-        results[f"{suffix.lower()}_dir"] = True
 
     # Create initial Swift files to satisfy Swift Package Manager
     swift_file_results = create_initial_swift_files(target_dir, project_name)
@@ -137,21 +130,16 @@ def create_initial_swift_files(target_dir: Path, project_name: str) -> dict[str,
             tests_file_path, tests_content, "Tests Swift file"
         )
 
-    for suffix, module in (
-        ("URLSession", "OpenAPIURLSession"),
-        ("AsyncHTTPClient", "OpenAPIAsyncHTTPClient"),
-    ):
-        context = {"project_name": project_name, "transport_module": module}
-        results[f"{suffix.lower()}_file"] = write_if_not_exists(
-            target_dir / "Sources" / f"{project_name}{suffix}" / f"{suffix}.swift",
-            render_template("TransportFile.swift.j2", context),
-        )
     for suffix in ("Types", "URLSession", "AsyncHTTPClient"):
         tests_dir = target_dir / "Tests" / f"{project_name}{suffix}Tests"
         if not any(path.is_file() for path in tests_dir.rglob("*.swift")):
+            test_context: dict[str, str] = {"project_name": f"{project_name}{suffix}"}
+            if suffix in ("URLSession", "AsyncHTTPClient"):
+                test_context["import_module"] = project_name
+                test_context["trait"] = suffix
             write_if_not_exists(
                 tests_dir / f"{project_name}{suffix}Tests.swift",
-                render_template("TestsFile.swift.j2", {"project_name": f"{project_name}{suffix}"}),
+                render_template("TestsFile.swift.j2", test_context),
             )
     create_authentication_support(target_dir, project_name)
     return results
@@ -161,10 +149,9 @@ def create_client_helpers(target_dir: Path, project_name: str) -> None:
     """Add factories once the generated Client exists; preserve all helper edits."""
     context = {"project_name": project_name}
     for suffix in ("Authentication", "URLSession", "AsyncHTTPClient"):
-        module = project_name if suffix == "Authentication" else f"{project_name}{suffix}"
         filename = f"Client+{suffix}.swift"
         write_if_not_exists(
-            target_dir / "Sources" / module / filename,
+            target_dir / "Sources" / project_name / filename,
             render_template(f"{filename}.j2", context),
         )
 

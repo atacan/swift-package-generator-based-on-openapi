@@ -27,7 +27,7 @@ RESET  := $(ESC)[0m
 # Meta Targets
 # ------------------------------------------------------------------------------
 
-.PHONY: all help check-clean merge-main format test-on-linux generate build test
+.PHONY: all help check-clean merge-main format test-on-linux generate build test test-all-traits
 
 # Default target runs help
 all: help
@@ -79,7 +79,7 @@ test-on-linux: ## Run swift tests inside a Docker container
 		-v "$(CURDIR):/code" \
 		-w /code \
 		$(DOCKER_IMAGE) \
-		swift test
+		swift test --enable-all-traits
 
 regenerate:
 	uvx --from git+https://github.com/atacan/swift-package-generator-based-on-openapi.git swift-bootstrapper .
@@ -101,7 +101,12 @@ build: ## Build the Swift package
 	swift build
 	@echo "$(GREEN)Build complete!$(RESET)"
 
-test: ## Run tests for the package
+test: ## Run tests for the package (default traits)
 	@echo "$(YELLOW)Running tests for {{ project_name }}...$(RESET)"
 	swift test
+	@echo "$(GREEN)Tests complete!$(RESET)"
+
+test-all-traits: ## Run tests with all package traits enabled
+	@echo "$(YELLOW)Running tests for {{ project_name }} with all traits...$(RESET)"
+	swift test --enable-all-traits
 	@echo "$(GREEN)Tests complete!$(RESET)"

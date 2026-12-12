@@ -6,11 +6,12 @@ make regenerate
 
 As this is a Swift package, you can find the code of the Swift package dependencies in the ".build/checkouts/" directory. Look at that folder when you need to understand how to use the code from the Swift package dependencies.
 
-The package exposes {{ project_name }}Types, {{ project_name }},
-{{ project_name }}URLSession, and {{ project_name }}AsyncHTTPClient products.
+The package exposes {{ project_name }}Types and {{ project_name }} products, with
+package traits `URLSession` (default) and `AsyncHTTPClient` (opt-in) gating the
+corresponding transport dependencies and `Client` convenience factories.
 Authentication belongs to the shared client target and is used by both transport
-factories. Keep transport imports and dependencies out of the Types and shared
-Client targets. Regenerate operation security metadata with `make regenerate`;
+factories. Keep transport imports guarded by `#if URLSession` / `#if AsyncHTTPClient`
+and out of the Types target. Regenerate operation security metadata with `make regenerate`;
 do not edit Authentication/GeneratedSecurity/OperationSecurity.swift directly.
 
 ## Troubleshooting response date decoding
@@ -21,8 +22,8 @@ response's timestamp format. Some APIs return fractional seconds, for example
 `configuration: .init(dateTranscoder: .iso8601WithFractionalSeconds)`.
 
 For an API using this format, set the provider-specific default in both
-`Sources/{{ project_name }}URLSession/Client+URLSession.swift` and
-`Sources/{{ project_name }}AsyncHTTPClient/Client+AsyncHTTPClient.swift`, so users
+`Sources/{{ project_name }}/Client+URLSession.swift` and
+`Sources/{{ project_name }}/Client+AsyncHTTPClient.swift`, so users
 can create clients without discovering this setting themselves. Keep the public
 `configuration:` parameter available and forward explicit caller overrides.
 Check the API's actual format before changing defaults for another provider.
@@ -35,7 +36,8 @@ generated client's HTTP conversion.
 
 Keep factory edits outside `GeneratedSources/`; `make regenerate` preserves
 existing helper files and AGENTS.md. After changing date defaults, run offline
-response decoding tests for both factories and verify that explicit configuration
-overrides still work. Run live tests only when authorized, without printing API
-keys or reading them into test failure messages. Use the factory defaults in live
-tests instead of repeating the date configuration at the call site.
+response decoding tests for both factories (using `swift test --enable-all-traits`)
+and verify that explicit configuration overrides still work. Run live tests only
+when authorized, without printing API keys or reading them into test failure
+messages. Use the factory defaults in live tests instead of repeating the date
+configuration at the call site.
