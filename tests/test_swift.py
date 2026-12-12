@@ -141,9 +141,6 @@ class TestEnsurePackageStructure:
                 "client_file",
                 "tests_file",
             }
-            expected_keys.update(
-                {"urlsession_dir", "asynchttpclient_dir", "urlsession_file", "asynchttpclient_file"}
-            )
             assert set(results.keys()) == expected_keys
 
     def test_idempotent_on_second_call(self):
