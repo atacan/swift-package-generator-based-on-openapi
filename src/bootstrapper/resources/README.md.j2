@@ -3,18 +3,21 @@
 Swift package generated from an OpenAPI specification. Run `make help` for build
 and code-generation commands.
 
-## Client products
+## Products & Package Traits
 
 | Product | Contents |
 | --- | --- |
 | `{{ project_name }}Types` | Generated models, operation inputs/outputs, and API protocol |
-| `{{ project_name }}` | Generated client and shared authentication; accepts any `ClientTransport` |
-| `{{ project_name }}URLSession` | `Client.urlSession(...)` convenience factory |
-| `{{ project_name }}AsyncHTTPClient` | `Client.asyncHTTPClient(...)` convenience factory |
+| `{{ project_name }}` | Generated client, shared authentication, and trait-gated transport factories |
 
-Add the core product and your chosen convenience product to your application's
-target dependencies. Add the Types product as well if you import it directly.
-Both factories return the same `{{ project_name }}.Client` and expose the same API.
+| Trait | Default | Contents |
+| --- | --- | --- |
+| `URLSession` | Yes | `Client.urlSession(...)` via `swift-openapi-urlsession` (no SwiftNIO dependency) |
+| `AsyncHTTPClient` | No | `Client.asyncHTTPClient(...)` via `swift-openapi-async-http-client` (SwiftNIO) |
+
+Add `{{ project_name }}` to your target dependencies (and `{{ project_name }}Types` if
+you import it directly). By default, only the `URLSession` trait is enabled so Apple
+platform apps do not fetch or compile SwiftNIO and its transitive dependencies.
 Factories are scaffolded by the bootstrapper after successful generation of both
 Types and Client. If generation fails during the initial bootstrap, fix the
 toolchain/specification and run `make regenerate` to complete setup.
@@ -22,7 +25,6 @@ toolchain/specification and run `make regenerate` to complete setup.
 ```swift
 import Foundation
 import {{ project_name }}
-import {{ project_name }}URLSession
 
 let client = Client.urlSession(
     serverURL: URL(string: "https://api.example.com")!,
@@ -30,7 +32,21 @@ let client = Client.urlSession(
 )
 ```
 
-For AsyncHTTPClient, import `{{ project_name }}AsyncHTTPClient` and use
+To use `AsyncHTTPClient` (for example on Linux or for server-side streaming), enable
+the `AsyncHTTPClient` trait in your `Package.swift`:
+
+```swift
+// AsyncHTTPClient only (skips swift-openapi-urlsession):
+.package(url: "...", from: "...", traits: ["AsyncHTTPClient"])
+
+// Both URLSession and AsyncHTTPClient:
+.package(url: "...", from: "...", traits: [.defaults, "AsyncHTTPClient"])
+
+// Custom ClientTransport only (zero transport dependencies):
+.package(url: "...", from: "...", traits: [])
+```
+
+With `AsyncHTTPClient` enabled, import `{{ project_name }}` and call
 `Client.asyncHTTPClient(serverURL:authentication:)` with the same arguments.
 Use `.apiKey("YOUR_KEY")` for a header API key. These shorthand forms require
 exactly one scheme of the corresponding kind in the specification. For multiple
@@ -79,9 +95,9 @@ Authentication support and factory edits are preserved. Only
 is rewritten to reflect the final overlaid specification. External or cyclic
 references in security schemes/path items are rejected; local references are supported.
 
-The core target has no dependency on either transport. Both transport packages
-are declared at package level, so target isolation does not guarantee that every
-SwiftPM/Xcode workflow avoids resolving or fetching an unused transport.
+Each transport dependency is gated by its package trait (`condition: .when(traits:)`),
+so SwiftPM prunes unused transport packages (such as SwiftNIO) when their trait is not
+enabled. Run `swift test --enable-all-traits` when testing both transports locally.
 
 ## Secret scanning
 

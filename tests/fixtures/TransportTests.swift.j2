@@ -1,3 +1,4 @@
+#if {{ suffix }}
 import Foundation
 #if canImport(FoundationNetworking)
 import FoundationNetworking
@@ -6,7 +7,6 @@ import HTTPTypes
 import OpenAPIRuntime
 import Testing
 import TestProject
-import TestProject{{ suffix }}
 import {{ module }}
 
 private struct MarkerMiddleware: ClientMiddleware {
@@ -45,3 +45,4 @@ struct {{ suffix }}BehaviorTests {
         #expect(keyed.apiKey == "dynamic-key")
     }
 }
+#endif

@@ -204,13 +204,12 @@ def bootstrap(
     else:
         console.print("[bold blue]✓[/bold blue] Package.swift already exists (preserved)")
         manifest = (target_path / "Package.swift").read_text(encoding="utf-8")
-        if any(
-            f'"{project_name}{suffix}"' not in manifest
-            for suffix in ("URLSession", "AsyncHTTPClient")
+        if "traits:" not in manifest or any(
+            f'"{trait}"' not in manifest for trait in ("URLSession", "AsyncHTTPClient")
         ):
             console.print(
                 "[bold yellow]![/bold yellow] Existing manifest needs a manual update "
-                "to expose the URLSession and AsyncHTTPClient products. "
+                "to configure the URLSession and AsyncHTTPClient package traits. "
                 "See MIGRATION.md in the bootstrapper repository for instructions."
             )
 
