@@ -20,28 +20,40 @@ from bootstrapper.generators.swift import (
 from bootstrapper.generators.templates import generate_config_files
 
 
-def test_four_products_and_isolated_core_dependencies(tmp_path):
+def test_two_products_and_trait_gated_transport_dependencies(tmp_path):
     ensure_package_structure(tmp_path, "TestProject")
     manifest = (tmp_path / "Package.swift").read_text()
-    # Inspect target blocks separately so transport dependencies cannot leak into core.
-    core = manifest.split('name: "TestProject",\n            dependencies: [')[1].split(
-        "// Transport conveniences", 1
-    )[0]
-    assert "OpenAPIURLSession" not in core
-    assert "OpenAPIAsyncHTTPClient" not in core
-    for suffix in ("", "Types", "URLSession", "AsyncHTTPClient"):
+    assert "// swift-tools-version: 6.1" in manifest
+    assert 'name: "URLSession"' in manifest
+    assert 'name: "AsyncHTTPClient"' in manifest
+    assert '.default(enabledTraits: ["URLSession"])' in manifest
+    assert 'condition: .when(traits: ["URLSession"])' in manifest
+    assert 'condition: .when(traits: ["AsyncHTTPClient"])' in manifest
+    for suffix in ("", "Types"):
         assert (tmp_path / "Sources" / f"TestProject{suffix}").is_dir()
-        assert (tmp_path / "Tests" / f"TestProject{suffix}Tests").is_dir()
         assert f'targets: ["TestProject{suffix}"]' in manifest
+    for suffix in ("URLSession", "AsyncHTTPClient"):
+        assert not (tmp_path / "Sources" / f"TestProject{suffix}").exists()
+        assert (tmp_path / "Tests" / f"TestProject{suffix}Tests").is_dir()
+        test_file = (
+            tmp_path / "Tests" / f"TestProject{suffix}Tests" / f"TestProject{suffix}Tests.swift"
+        ).read_text()
+        assert f"#if {suffix}" in test_file
+        assert "import TestProject" in test_file
     assert "UsefulThings" not in manifest
 
 
 def test_factories_are_added_after_generation_and_preserve_edits(tmp_path):
     ensure_package_structure(tmp_path, "TestProject")
-    factory = tmp_path / "Sources/TestProjectURLSession/Client+URLSession.swift"
+    factory = tmp_path / "Sources/TestProject/Client+URLSession.swift"
+    ahc_factory = tmp_path / "Sources/TestProject/Client+AsyncHTTPClient.swift"
     assert not factory.exists()  # Scaffolding builds even before Client exists.
+    assert not ahc_factory.exists()
     create_client_helpers(tmp_path, "TestProject")
+    assert "#if URLSession" in factory.read_text()
     assert "public static func urlSession" in factory.read_text()
+    assert "#if AsyncHTTPClient" in ahc_factory.read_text()
+    assert "public static func asyncHTTPClient" in ahc_factory.read_text()
     factory.write_text("// custom factory\n")
     create_client_helpers(tmp_path, "TestProject")
     assert factory.read_text() == "// custom factory\n"
@@ -166,7 +178,7 @@ def test_generated_package_builds_and_both_transports_authenticate(tmp_path):
             )
             (tmp_path / f"Tests/TestProject{suffix}Tests/TransportTests.swift").write_text(content)
         result = subprocess.run(
-            ["swift", "test"],
+            ["swift", "test", "--enable-all-traits"],
             cwd=tmp_path,
             capture_output=True,
             text=True,
